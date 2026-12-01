@@ -7,14 +7,20 @@ any failure turns the pipeline red.
 ## The GitLab pipeline (`.gitlab-ci.yml`)
 
 ```
-lint             test                          infra
-ruff  ───────►   pytest [3.11]   ──────────►   terraform-validate
-                 pytest [3.12]                 (fmt -check, init -backend=false, validate)
-                 └─ JUnit report → Tests tab
+lint             test                               infra
+ruff  ───────►   pytest [3.11, shard 1 of 2]  ───►  terraform-validate
+                 pytest [3.11, shard 2 of 2]        (fmt -check, init -backend=false, validate)
+                 pytest [3.12, shard 1 of 2]
+                 pytest [3.12, shard 2 of 2]
+                 └─ 4 JUnit reports → one Tests tab
 ```
 
 - **Stages run in order; jobs in a stage run in parallel.** If a stage fails, the later ones don't start.
-- **`parallel: matrix`** runs the test job once per Python version, as two parallel jobs.
+- **`parallel: matrix`** runs the test job once per Python version × shard: four jobs at the same time.
+- **Sharding** (`pytest-split`): each shard runs only its share of the tests. `--splits 2 --group $SHARD` picks the
+  share, and `--splitting-algorithm least_duration` balances the shards by the run times stored in
+  `.test_durations`, because the slowest shard decides when the stage finishes.
+- **pytest-xdist** (`-n auto`): inside each job, the shard's tests are spread over the CPU cores.
 - **JUnit report:** `pytest --junitxml` plus `artifacts: reports: junit`. GitLab shows each test's result in the
   pipeline's **Tests** tab and in merge requests, so you don't read logs to find a failure. `when: always` keeps
   the report when tests fail, which is when it's needed.
@@ -31,12 +37,28 @@ Python versions), all passed.
 | | GitLab CI | GitHub Actions |
 |---|---|---|
 | File | `.gitlab-ci.yml` | `.github/workflows/ci.yml` |
-| Order | stages: lint → test → infra | two jobs in parallel: `test` (lint + tests), `terraform` |
-| Python versions | 3.11, 3.12 with `parallel: matrix` | 3.11, 3.12, 3.13 with `strategy: matrix` |
+| Order | stages: lint → test → infra | `lint`, `test` and `terraform` in parallel; `test-report` after `test` |
+| Python versions × shards | 3.11, 3.12 × 2 shards with `parallel: matrix` (4 jobs) | 3.11, 3.12, 3.13 × 2 shards with `strategy: matrix` (6 jobs) |
+| Inside each test job | `pytest -n auto` (xdist) | `pytest -n auto` (xdist) |
 | Runs in | a container per job (`image:`) | a VM per job (`runs-on: ubuntu-latest`) |
-| Test results | JUnit report in the Tests tab | job log |
+| Test results | JUnit reports combined in the Tests tab | `test-report` combines the shards' JUnit reports into a table on the run page and fails if any test didn't run on every Python version |
 | Dependency cache | `cache:` | none yet |
 | Terraform | the `hashicorp/terraform` image | a pinned version installed in a shell step |
+
+## Running tests in parallel: what to watch for
+
+The 12 tests here finish in under a second, so sharding doesn't save time in this repo. It shows the setup that pays
+off when a suite takes 30 minutes or more.
+
+- **Balance by run time, not by test count.** One slow shard holds up the whole stage. Rerun
+  `pytest --store-durations` when tests change. A test that isn't in `.test_durations` yet is counted at the
+  average time.
+- **Every shard pays the setup cost again** (install, image pull), so more shards isn't always faster. Caching
+  dependencies (the GitLab pipeline's pip cache) keeps that cost down.
+- **Shards must not share state.** Parallel tests that write to the same database or account become flaky. These
+  tests are pure functions, so nothing is shared.
+- **Check that nothing was skipped.** On GitHub, `test-report` fails if the shards together didn't run every test
+  on every Python version.
 
 ## What's tested
 
@@ -54,6 +76,13 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ruff check .      # lint
 pytest -v         # tests
+pytest -n auto    # tests, spread over your CPU cores
+
+# what one CI shard runs (shard 1 of 2)
+pytest -n auto --splits 2 --group 1 --splitting-algorithm least_duration
+
+# after adding or changing tests: record new run times so the shards stay balanced
+pytest --store-durations
 
 cd terraform
 terraform init && terraform fmt -check && terraform validate   # what CI checks
