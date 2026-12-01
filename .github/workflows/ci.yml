@@ -7,12 +7,36 @@ on:
   pull_request:
 
 jobs:
+  # Lint once, not once per test job.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Lint with ruff
+        run: ruff check .
+
+  # Two kinds of parallel:
+  #   across machines: every Python version x every shard is its own job, so 3 x 2 = 6 jobs run at the same time.
+  #     Each shard runs only its share of the tests (pytest-split, balanced by the run times in .test_durations).
+  #   inside a machine: pytest-xdist (-n auto) spreads a shard's tests over the runner's CPU cores.
   test:
     runs-on: ubuntu-latest
     strategy:
-      # Run the whole suite against multiple Python versions in parallel.
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
+        shard: [1, 2]             # change SHARDS below with this list
+    env:
+      SHARDS: 2
 
     steps:
       - name: Check out the code
@@ -26,11 +50,59 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Lint with ruff
-        run: ruff check .
+      - name: Run tests (shard ${{ matrix.shard }} of ${{ env.SHARDS }})
+        run: >-
+          pytest -v -n auto
+          --splits "$SHARDS" --group ${{ matrix.shard }} --splitting-algorithm least_duration
+          --junitxml=report.xml
 
-      - name: Run tests
-        run: pytest -v
+      - name: Upload the shard's JUnit report
+        if: always()              # keep the report when tests fail: that's when it's needed
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-py${{ matrix.python-version }}-shard${{ matrix.shard }}
+          path: report.xml
+
+  # Put the shards back together: one table on the run page, and a check that every test ran on every
+  # Python version (a shard that silently ran nothing would otherwise still be green).
+  test-report:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Download every shard's report
+        uses: actions/download-artifact@v4
+        with:
+          pattern: junit-*
+          path: reports
+
+      - name: Combine the reports
+        run: |
+          pip install -r requirements.txt
+          expected=$(pytest --collect-only -q | grep -c '::')
+          python3 - "$expected" <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import collections, pathlib, sys, xml.etree.ElementTree as ET
+          expected = int(sys.argv[1])
+          per_version = collections.Counter()
+          print("| Report | Tests | Failed | Seconds |\n|---|---|---|---|")
+          for f in sorted(pathlib.Path("reports").glob("*/report.xml")):
+              s = ET.parse(f).getroot().find("testsuite")
+              tests, failed = int(s.get("tests")), int(s.get("failures")) + int(s.get("errors"))
+              per_version[f.parent.name.split("-")[1]] += tests
+              print(f"| {f.parent.name} | {tests} | {failed} | {float(s.get('time')):.2f} |")
+          print(f"\n{expected} tests in the suite. Run per Python version: {dict(per_version)}")
+          if len(per_version) != 3 or any(n != expected for n in per_version.values()):
+              print("\n**Not every test ran on every Python version.**")
+              sys.exit(1)
+          EOF
 
   # Validate the infrastructure-as-code on every change, the same way the
   # Python is validated. No cloud credentials needed — fmt/init/validate are

@@ -1,0 +1,14 @@
+{
+    "test_cidr_utils.py::TestCidrsOverlap::test_disjoint_ranges": 7.020897464826703e-05,
+    "test_cidr_utils.py::TestCidrsOverlap::test_identical_ranges": 6.48329732939601e-05,
+    "test_cidr_utils.py::TestCidrsOverlap::test_overlapping_ranges": 7.008301327005029e-05,
+    "test_cidr_utils.py::TestIpInCidr::test_invalid_ip_raises": 8.387502748519182e-05,
+    "test_cidr_utils.py::TestIpInCidr::test_membership[10.0.0.5-10.0.0.0/24-True]": 0.0002259990433230996,
+    "test_cidr_utils.py::TestIpInCidr::test_membership[10.0.1.5-10.0.0.0/24-False]": 0.00019291596254333854,
+    "test_cidr_utils.py::TestIpInCidr::test_membership[172.16.0.1-10.0.0.0/8-False]": 0.00013166700955480337,
+    "test_cidr_utils.py::TestIpInCidr::test_membership[192.168.1.1-192.168.0.0/16-True]": 0.00021475006360560656,
+    "test_cidr_utils.py::TestNumUsableHosts::test_host_counts[10.0.0.0/24-254]": 0.00011070899199694395,
+    "test_cidr_utils.py::TestNumUsableHosts::test_host_counts[10.0.0.0/30-2]": 0.00011066690785810351,
+    "test_cidr_utils.py::TestNumUsableHosts::test_host_counts[10.0.0.0/31-2]": 0.00010670808842405677,
+    "test_cidr_utils.py::TestNumUsableHosts::test_host_counts[10.0.0.1/32-1]": 0.00011070794425904751
+}

@@ -24,17 +24,24 @@ ruff:
     - pip install -r requirements.txt
     - ruff check .
 
-# Run the test suite against multiple Python versions in parallel —
-# GitLab's `parallel: matrix` is the equivalent of GitHub's strategy matrix.
+# Run the tests in parallel two ways:
+#   across jobs: `parallel: matrix` makes one job per Python version x shard (2 x 2 = 4 jobs at the same time),
+#     the equivalent of GitHub's strategy matrix. Each shard runs only its share of the tests (pytest-split,
+#     balanced by the run times stored in .test_durations).
+#   inside a job: pytest-xdist (-n auto) spreads the shard's tests over the CPU cores.
+# GitLab combines the four JUnit reports in the pipeline's Tests tab.
 pytest:
   stage: test
   image: python:${PY_VERSION}-slim
+  variables:
+    SHARDS: "2"             # change the SHARD list below with this
   parallel:
     matrix:
       - PY_VERSION: ["3.11", "3.12"]
+        SHARD: ["1", "2"]
   script:
     - pip install -r requirements.txt
-    - pytest -v --junitxml=report.xml
+    - pytest -v -n auto --splits $SHARDS --group $SHARD --splitting-algorithm least_duration --junitxml=report.xml
   artifacts:
     when: always            # keep the report even when tests fail: that's when you need it
     reports:
