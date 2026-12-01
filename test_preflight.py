@@ -121,6 +121,16 @@ class TestMain:
             assert self.run(monkeypatch, "--host", "localhost", "--port", port, "--ping-optional") == 0
         assert "WARN  ping" in capsys.readouterr().out
 
+    def test_optional_ping_is_tried_once(self, monkeypatch, capsys):
+        calls = []
+        monkeypatch.setattr(preflight, "check_ping", lambda host: calls.append(host) or (False, "100% packet loss"))
+        with socket.socket() as server:
+            server.bind(("127.0.0.1", 0))
+            server.listen()
+            port = str(server.getsockname()[1])
+            assert self.run(monkeypatch, "--host", "localhost", "--port", port, "--ping-optional") == 0
+        assert len(calls) == 1
+
     def test_missing_ping_is_not_retried(self, monkeypatch, capsys):
         monkeypatch.setattr(preflight.shutil, "which", lambda name: None)
         monkeypatch.setattr(preflight, "check_ping", lambda host: (False, "ping is not installed on this runner"))
