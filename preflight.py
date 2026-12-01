@@ -100,8 +100,12 @@ def main():
     ok, detail = retry(check_dns, args.host)
     results.append(("DNS (nslookup)", ok, detail, True))
     if ok:                                         # without an address the other checks can only fail
-        # no ping binary: retrying can't help, so report it once
-        ping = retry(check_ping, args.host) if shutil.which("ping") else check_ping(args.host)
+        # retry ping only when it can stop the job: an optional ping only warns, and with no ping binary
+        # (or ICMP blocked, as on GitHub's runners) each retry just adds seconds
+        if shutil.which("ping") and not args.ping_optional:
+            ping = retry(check_ping, args.host)
+        else:
+            ping = check_ping(args.host)
         results.append(("ping", *ping, not args.ping_optional))
         results.append((f"TCP {args.port} (telnet)", *retry(check_port, args.host, args.port), True))
         if args.vault_health:

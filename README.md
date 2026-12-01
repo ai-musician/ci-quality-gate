@@ -62,7 +62,8 @@ reason:
 | TCP port | `telnet host port` | **refused**: the host is up but the service isn't listening; **timed out**: a firewall or the network |
 | Vault health | `GET /v1/sys/health` | the port is open but Vault can't serve secrets, e.g. **sealed** (HTTP 503) |
 
-Each check is tried 3 times, 2 seconds apart, so one dropped packet doesn't stop a pipeline. Exit code 0 lets the
+Each check is tried 3 times, 2 seconds apart, so one dropped packet doesn't stop a pipeline (an optional ping is
+tried once: it can only warn). Exit code 0 lets the
 pipeline continue; 1 stops it. It uses only the standard library, so it runs before `pip install`.
 
 ```
@@ -81,12 +82,12 @@ checked.
 
 ## Running tests in parallel: what to watch for
 
-The 26 tests here finish in under a second, so sharding doesn't save time in this repo. It shows the setup that pays
+The 27 tests here finish in under a second, so sharding doesn't save time in this repo. It shows the setup that pays
 off when a suite takes 30 minutes or more.
 
 - **Balance by run time, not by test count.** One slow shard holds up the whole stage. Rerun
   `pytest --store-durations` when tests change. A test that isn't in `.test_durations` yet is counted at the
-  average time. Here the split is 23 tests and 3 tests: the 3 that start a local HTTP server are the slowest, so
+  average time. Here the split is 24 tests and 3 tests: the 3 that start a local HTTP server are the slowest, so
   they get a shard to themselves.
 - **Every shard pays the setup cost again** (install, image pull), so more shards isn't always faster. Caching
   dependencies (the GitLab pipeline's pip cache) keeps that cost down.
@@ -99,7 +100,7 @@ off when a suite takes 30 minutes or more.
 
 - `cidr_utils.py`: three IP/CIDR helpers (`ip_in_cidr`, `cidrs_overlap`, `num_usable_hosts`), standard library only.
 - `test_cidr_utils.py`: 12 pytest cases. No network or services, so they run the same on a laptop and in CI.
-- `preflight.py`: the server checks above. `test_preflight.py`: 14 cases using local sockets and a fake Vault
+- `preflight.py`: the server checks above. `test_preflight.py`: 15 cases using local sockets and a fake Vault
   that answers with any status code, so they need no outside network either.
 - `terraform/`: a reproducible test-environment definition. Each `apply` gets a unique name (e.g. `ci-test-4c6e73b0`)
   and writes an environment manifest. It uses the `random` and `local` providers, so it runs offline with no cloud
