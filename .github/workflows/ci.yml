@@ -25,7 +25,7 @@ jobs:
           - 8200:8200
     steps:
       - name: Check out the code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # GitHub's hosted runners block ICMP to the internet, so ping is reported there but doesn't stop the job.
       - name: Servers the pipeline downloads from
@@ -44,10 +44,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip              # see the test job below
@@ -74,10 +74,10 @@ jobs:
 
     steps:
       - name: Check out the code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           # Keep pip's download folder (~/.cache/pip) between runs. The key is the OS, the Python version and a
@@ -98,7 +98,7 @@ jobs:
 
       - name: Upload the shard's JUnit report
         if: always()              # keep the report when tests fail: that's when it's needed
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: junit-py${{ matrix.python-version }}-shard${{ matrix.shard }}
           path: report.xml
@@ -111,16 +111,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
 
       - name: Download every shard's report
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: junit-*
           path: reports
@@ -156,7 +156,7 @@ jobs:
         working-directory: terraform
     steps:
       - name: Check out the code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # Install Terraform with a plain shell step instead of a third-party
       # action. The hashicorp/setup-terraform action still runs on Node 20

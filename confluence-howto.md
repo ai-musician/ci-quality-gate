@@ -45,8 +45,8 @@ jobs:
         python-version: ["3.11", "3.12"]   # run everything on BOTH versions
 
     steps:
-      - uses: actions/checkout@v4          # 1. pull the repo's code
-      - uses: actions/setup-python@v5      # 2. install the Python version
+      - uses: actions/checkout@v7          # 1. pull the repo's code
+      - uses: actions/setup-python@v7      # 2. install the Python version
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -r requirements.txt  # 3. install deps
