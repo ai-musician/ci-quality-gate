@@ -65,22 +65,6 @@ Key ideas to call out:
 
 ---
 
-## How to demo it (the 90-second version)
-
-1. **Show it green:** open the repo's **Actions** tab — the latest run shows a
-   green check, with the matrix expanded into `test (3.11)` and `test (3.12)`.
-2. **Break it on purpose:** change one test's expected value (e.g. `254` → `999`),
-   commit, push.
-3. **Watch CI catch it:** the Actions tab shows a new run going red within a
-   minute, with the exact failing assertion in the logs. On a pull request,
-   the merge button is now blocked.
-4. **Fix and re-push:** revert the change; the run goes green again.
-
-That break-it/fix-it loop is the whole point of CI in one gesture: a machine
-enforces quality on every change, automatically.
-
----
-
 ## Run it locally first (same commands CI runs)
 
 ```bash
