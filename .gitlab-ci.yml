@@ -4,13 +4,23 @@
 # GitLab groups jobs into ordered "stages"; jobs in the same stage run in
 # parallel, and a later stage only starts if the previous one passed.
 
+# Cache pip's downloads between pipelines, like `cache: pip` in GitHub's setup-python.
+#   GitLab can only cache folders inside the project, so PIP_CACHE_DIR points pip there instead of ~/.cache/pip.
+#   The key is the job's image (one cache per Python version) plus a hash of requirements.txt, so changing
+#   requirements.txt starts a new cache. In the job log, "Checking cache for <key>" is followed by
+#   "Successfully extracted cache" on a hit, or a warning on a miss; "Creating cache <key>" at the end saves it.
+# Every job gets this unless it sets its own `cache:`: preflight and terraform-validate install nothing with pip,
+# so they turn it off with `cache: []`.
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
 
 cache:
-  key: pip-$CI_JOB_IMAGE
+  key:
+    files: [requirements.txt]
+    prefix: pip-$CI_JOB_IMAGE
   paths:
     - .cache/pip
+
 stages:
   - preflight
   - lint
@@ -77,6 +87,7 @@ terraform-validate:
   image:
     name: hashicorp/terraform:1.15
     entrypoint: [""]   # override the image's `terraform` entrypoint so `script` runs in a shell
+  cache: []                 # installs nothing with pip, so no pip cache
   script:
     - cd terraform
     - terraform fmt -check
